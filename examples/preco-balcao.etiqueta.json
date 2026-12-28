@@ -1,0 +1,19 @@
+{
+  "format": "etiqueta-agil",
+  "version": 1,
+  "name": "Preço de balcão",
+  "product": "Cimento",
+  "price": "R$ 57,00",
+  "subtitle": "",
+  "widthMm": 80,
+  "heightMm": 45,
+  "marginLeftMm": 4,
+  "marginTopMm": 3,
+  "marginRightMm": 4,
+  "marginBottomMm": 3,
+  "productSizeMm": 7,
+  "priceSizeMm": 11,
+  "subtitleSizeMm": 3,
+  "alignment": "center",
+  "border": false
+}
