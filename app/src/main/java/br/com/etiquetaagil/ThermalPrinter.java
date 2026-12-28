@@ -94,8 +94,9 @@ public final class ThermalPrinter {
             for (int y = 0; y < height; y++) {
                 image.getPixels(row, 0, width, 0, y, width, 1);
                 for (int x = 0; x < width; x++) {
-                    int gray = row[x] >>> 8 & 0xff;
-                    if (gray < 128) {
+                    int pixel = row[x];
+                    int brightness = 299 * (pixel >>> 16 & 0xff) + 587 * (pixel >>> 8 & 0xff) + 114 * (pixel & 0xff);
+                    if (brightness < 160_000) {
                         packed[y * stride + x / 8] |= (byte) (0x80 >>> (x % 8));
                     }
                 }

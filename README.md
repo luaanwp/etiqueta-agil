@@ -2,7 +2,7 @@
 
 Edite uma etiqueta de preço no Android, confira a prévia e envie para a impressora. O mesmo modelo serve para trocar o produto, o preço e o texto extra ao longo do dia.
 
-[Baixar o APK · v0.1.0](https://github.com/luaanwp/etiqueta-agil/releases/tag/v0.1.0) · [Modelo de exemplo](examples/preco-balcao.etiqueta.json) · [Licença MIT](LICENSE)
+[Baixar o APK](https://github.com/luaanwp/etiqueta-agil/releases/latest) · [Modelo de exemplo](examples/preco-balcao.etiqueta.json) · [Licença MIT](LICENSE)
 
 <img src="docs/etiqueta-editor.png" alt="Editor com prévia, medidas e campos de texto" width="290"> <img src="docs/etiqueta-assistente.png" alt="Assistente revisando a troca de Cimento por Areia" width="290">
 
@@ -26,17 +26,24 @@ Os comandos comuns funcionam com interpretação local, sem chave de API. Para i
 
 | Caminho | Quando usar | Configuração |
 | --- | --- | --- |
-| **Rede direta** | Térmica ligada à mesma rede do celular com suporte a ZPL ou TSPL por TCP RAW | Informe o IP da impressora, a porta, normalmente `9100`, a linguagem e a resolução. Para TSPL, informe também o intervalo entre etiquetas. |
+| **Rede direta** | Térmica ligada à mesma rede do celular com suporte a ZPL ou TSPL por TCP RAW | Use **Buscar na rede** ou informe o IP da impressora. Confira a porta, normalmente `9100`, a linguagem e a resolução. Para TSPL, informe também o intervalo entre etiquetas. |
 | **USB OTG** | Celular em modo host com uma térmica que exponha a classe USB de impressora e aceite ZPL ou TSPL | Use um cabo ou adaptador OTG. Escolha a linguagem e a resolução no app e autorize o acesso ao dispositivo quando o Android solicitar. |
 | **Impressão do Android** | Impressora que aparece em um serviço de impressão compatível instalado no celular, ou para salvar em PDF | Selecione a impressora e o papel conforme a bobina. O tamanho personalizado depende das opções de mídia oferecidas pelo serviço. |
 
-A **Elgin L42 Pro Full** é um exemplo de modelo com Ethernet, ZPL e resolução de 203 dpi. Confira o manual da sua variante para escolher a linguagem, a conexão e a resolução. A rede direta usa o IP da **impressora**, obtido na configuração de rede ou na página de teste do equipamento. Quando a bobina tiver etiquetas separadas, confira também a calibração do sensor antes da primeira tiragem. [Elgin L42 Pro Full](https://www.elgin.com.br/impressora-termica-eti-l42-pro-full-102-mms-compativel-com-epl-zpl-ppla-pplb/p) · [Exemplos de impressão Android da Elgin](https://elgindevelopercommunity.github.io/group__ma1.html)
+### Elgin L42 Pro Full pela rede do roteador
+
+1. Ligue a impressora por cabo ao roteador e conecte o celular ao Wi‑Fi da mesma rede.
+2. No app, abra **Impressora → Perfil Elgin L42 Pro Full**. O perfil preenche ZPL, porta `9100` e `203 dpi`. Confira a resolução da sua unidade.
+3. Toque em **Buscar na rede**. A lista mostra equipamentos que anunciam impressão direta TCP por DNS‑SD. Se a Elgin não aparecer, informe o IP dela uma vez e toque em **Salvar**. Você pode consultar o IP no roteador ou usar **Ajustes → Receber → Ethernet** no L42 Pro Full Utility, com a impressora conectada ao computador por USB.
+
+O app usa a conexão de rede já configurada no aparelho. WPS e pareamento por proximidade dependem do equipamento e das opções do Android. [Elgin L42 Pro Full](https://www.elgin.com.br/impressora-termica-eti-l42-pro-full-102-mms-compativel-com-epl-zpl-ppla-pplb/p) · [Exemplos Android da Elgin](https://elgindevelopercommunity.github.io/group__ma1.html) · [Manual da L42 Pro Full](https://www.bztech.com.br/arquivos/manual-elgin-l42-pro-full.pdf#page=26) · [Descoberta de rede no Android](https://developer.android.com/develop/connectivity/wifi/use-nsd)
 
 Via Bluetooth ou via USB proprietário, use o serviço de impressão Android do fabricante, quando disponível. Na impressão direta, a confirmação do app indica o envio dos dados. Para conferir a posição física, faça uma tiragem de uma etiqueta e compare as margens com a prévia. [USB host no Android](https://developer.android.com/develop/connectivity/usb/host) · [Sistema de impressão Android](https://developer.android.com/training/printing/custom-docs)
 
 ## Modelos e arquivos
 
 - Em **Modelos → Novo modelo**, escolha um nome e ajuste as medidas, as quatro margens, os tamanhos do texto, o alinhamento e a borda. Os modelos ficam salvos no aparelho.
+- Em **Etiqueta → Rodapé e logo**, importe um PNG ou JPEG, ajuste a altura e escolha de uma a quatro repetições lado a lado. O arquivo JSON inclui o logo para que a etiqueta abra com a mesma arte em outro aparelho. A impressora térmica usa uma versão monocromática.
 - Use **Exportar JSON** para salvar ou compartilhar o modelo atual. Use **Importar JSON** em outro aparelho para adicionar o modelo à biblioteca. Para experimentar, importe [preco-balcao.etiqueta.json](examples/preco-balcao.etiqueta.json).
 - Para trazer uma etiqueta existente do BarTender, abra o `.btw` no computador e anote largura, altura e margens. Use a prévia ou uma impressão de referência para montar a versão editável no Etiqueta Ágil e então exporte-a em JSON. O formato importável do app é o `.etiqueta.json`. [Configuração de página no BarTender](https://help.seagullscientific.com/2021/en/Content/HIDD_PAGESETUP.htm) · [Orientação da Seagull sobre conversão de modelos](https://support.seagullsoftware.com/hc/en-us/articles/115014892168-Can-you-open-label-files-created-in-another-label-software-in-BarTender)
 

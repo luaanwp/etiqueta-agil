@@ -81,7 +81,8 @@ final class LabelLibrary {
 
     static JSONObject encode(Label label) throws JSONException {
         label.validate();
-        return new JSONObject().put("format", FORMAT).put("version", 1)
+        if (!label.footerPngBase64.isEmpty()) FooterArtwork.bitmap(label.footerPngBase64);
+        JSONObject data = new JSONObject().put("format", FORMAT).put("version", 1)
                 .put("name", label.name).put("product", label.product).put("price", label.price)
                 .put("subtitle", label.subtitle)
                 .put("widthMm", label.widthMm).put("heightMm", label.heightMm)
@@ -90,6 +91,14 @@ final class LabelLibrary {
                 .put("productSizeMm", label.productSizeMm).put("priceSizeMm", label.priceSizeMm)
                 .put("subtitleSizeMm", label.subtitleSizeMm).put("alignment", label.alignment)
                 .put("border", label.border);
+        if (label.contentGapMm != 1.25) data.put("contentGapMm", label.contentGapMm);
+        if (label.cornerRadiusMm != 0) data.put("cornerRadiusMm", label.cornerRadiusMm);
+        if (!"condensed".equals(label.typeStyle)) data.put("typeStyle", label.typeStyle);
+        if (!label.footerPngBase64.isEmpty()) data.put("footerPngBase64", label.footerPngBase64);
+        if (label.footerHeightMm != 8) data.put("footerHeightMm", label.footerHeightMm);
+        if (label.footerRepeats != 1) data.put("footerRepeats", label.footerRepeats);
+        if (label.footerSeparator) data.put("footerSeparator", true);
+        return data;
     }
 
     static Label decode(JSONObject data) throws JSONException {
@@ -114,7 +123,23 @@ final class LabelLibrary {
         Object border = data.get("border");
         if (!(border instanceof Boolean)) throw new JSONException("Borda inválida.");
         label.border = (Boolean) border;
+        if (data.has("contentGapMm")) label.contentGapMm = data.getDouble("contentGapMm");
+        if (data.has("cornerRadiusMm")) label.cornerRadiusMm = data.getDouble("cornerRadiusMm");
+        if (data.has("typeStyle")) label.typeStyle = string(data, "typeStyle");
+        if (data.has("footerPngBase64")) label.footerPngBase64 = string(data, "footerPngBase64");
+        if (data.has("footerHeightMm")) label.footerHeightMm = data.getDouble("footerHeightMm");
+        if (data.has("footerRepeats")) {
+            double repeats = data.getDouble("footerRepeats");
+            if (repeats != (int) repeats) throw new JSONException("Repetições inválidas no rodapé.");
+            label.footerRepeats = (int) repeats;
+        }
+        if (data.has("footerSeparator")) {
+            Object separator = data.get("footerSeparator");
+            if (!(separator instanceof Boolean)) throw new JSONException("Separador de rodapé inválido.");
+            label.footerSeparator = (Boolean) separator;
+        }
         label.validate();
+        if (!label.footerPngBase64.isEmpty()) FooterArtwork.bitmap(label.footerPngBase64);
         return label;
     }
 

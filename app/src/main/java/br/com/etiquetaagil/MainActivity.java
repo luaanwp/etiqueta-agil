@@ -69,7 +69,8 @@ public final class MainActivity extends Activity {
     private static final int ORANGE = 0xFFF9AA78;
     private static final int RED = 0xFF983516;
     private static final int EDITOR = 0, ASSISTANT = 1, MODELS = 2;
-    private static final int IMPORT = 30, EXPORT = 31, RECORD = 32;
+    private static final int IMPORT = 30, EXPORT = 31, RECORD = 32, FOOTER_IMAGE = 33;
+    private static final int MAX_MODEL_BYTES = 160 * 1024;
     private static final Locale PT = Locale.forLanguageTag("pt-BR");
     private final ExecutorService io = Executors.newFixedThreadPool(2);
     private LabelLibrary library;
@@ -80,6 +81,8 @@ public final class MainActivity extends Activity {
     private LinearLayout page;
     private boolean sending;
     private BroadcastReceiver usbPermissionReceiver;
+    private PrinterDiscovery activeDiscovery;
+    private Consumer<Uri> footerImageResult;
     private String exportJson;
     private String command = "";
     private String aiEndpoint = "", aiToken = "";
@@ -125,6 +128,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         stopVoice();
         clearUsbPermissionReceiver();
+        if (activeDiscovery != null) activeDiscovery.close();
         io.shutdown();
         super.onDestroy();
     }
@@ -228,10 +232,12 @@ public final class MainActivity extends Activity {
         LinearLayout fields = card(page);
         fields.addView(text("Conteúdo", 19, INK, true));
         LabelPreview preview = (LabelPreview) page.findViewWithTag("label_preview");
-        field(fields, "Produto", draft.product, 100, InputType.TYPE_CLASS_TEXT, value -> {
+        EditText product = field(fields, "Produto", draft.product, 100,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE, value -> {
             draft.product = value;
             onDraftChange(preview);
         });
+        product.setMaxLines(3);
         field(fields, "Preço", draft.price, 40, InputType.TYPE_CLASS_TEXT, value -> {
             draft.price = value;
             onDraftChange(preview);
@@ -240,7 +246,8 @@ public final class MainActivity extends Activity {
             draft.subtitle = value;
             onDraftChange(preview);
         });
-        action(fields, "Tamanho e margens", false, () -> showGeometry(false, draft.copy()));
+        actionPair(fields, "Tamanho e margens", () -> showGeometry(false, draft.copy()),
+                "Rodapé e logo", () -> showFooterSettings(draft.copy()));
     }
 
     private void onDraftChange(LabelPreview preview) {
@@ -627,6 +634,10 @@ public final class MainActivity extends Activity {
         EditText product = field(form, "Fonte do produto (mm)", numbers(layout.productSizeMm), 9, decimal, null);
         EditText price = field(form, "Fonte do preço (mm)", numbers(layout.priceSizeMm), 9, decimal, null);
         EditText subtitle = field(form, "Fonte do texto extra (mm)", numbers(layout.subtitleSizeMm), 9, decimal, null);
+        EditText corner = field(form, "Raio dos cantos (mm)", numbers(layout.cornerRadiusMm), 9, decimal, null);
+        EditText gap = field(form, "Espaço entre textos (mm)", numbers(layout.contentGapMm), 9, decimal, null);
+        Spinner typography = spinner(form, "Estilo do texto", new String[]{"Compacto", "Preço em destaque"},
+                "retail".equals(layout.typeStyle) ? 1 : 0);
         String[] alignments = {"left", "center", "right"};
         int selected = "left".equals(layout.alignment) ? 0 : ("right".equals(layout.alignment) ? 2 : 1);
         Spinner alignment = spinner(form, "Alinhamento", new String[]{"À esquerda", "Centralizado", "À direita"}, selected);
@@ -648,6 +659,9 @@ public final class MainActivity extends Activity {
             layout.productSizeMm = decimalValue(product);
             layout.priceSizeMm = decimalValue(price);
             layout.subtitleSizeMm = decimalValue(subtitle);
+            layout.cornerRadiusMm = decimalValue(corner);
+            layout.contentGapMm = decimalValue(gap);
+            layout.typeStyle = typography.getSelectedItemPosition() == 1 ? "retail" : "condensed";
             layout.alignment = alignments[alignment.getSelectedItemPosition()];
             layout.border = border.isChecked();
             layout.validate();
@@ -663,13 +677,15 @@ public final class MainActivity extends Activity {
                 validation.setText(error.getMessage());
             }
         };
-        for (EditText widget : new EditText[]{name, width, height, left, right, top, bottom, product, price, subtitle}) {
+        for (EditText widget : new EditText[]{name, width, height, left, right, top, bottom, product, price, subtitle, corner, gap}) {
             observe(widget, ignored -> refresh.run());
         }
-        alignment.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+        android.widget.AdapterView.OnItemSelectedListener selectionChanged = new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { refresh.run(); }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
-        });
+        };
+        alignment.setOnItemSelectedListener(selectionChanged);
+        typography.setOnItemSelectedListener(selectionChanged);
         border.setOnCheckedChangeListener((widget, checked) -> refresh.run());
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(creating ? "Novo modelo" : "Tamanho e margens")
                 .setView(dialogScroll(form)).setNegativeButton("Cancelar", null)
@@ -687,6 +703,99 @@ public final class MainActivity extends Activity {
                 notice(error.getMessage());
             }
         });
+    }
+
+    private void showFooterSettings(Label label) {
+        LinearLayout form = dialogForm();
+        addPreview(form, label);
+        LabelPreview preview = (LabelPreview) form.findViewWithTag("label_preview");
+        TextView imageStatus = text("", 14, MUTED, false);
+        form.addView(imageStatus);
+        EditText height = field(form, "Altura do rodapé (mm)", numbers(label.footerHeightMm), 8,
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, null);
+        Spinner repeats = spinner(form, "Repetições lado a lado", new String[]{"1", "2", "3", "4"}, label.footerRepeats - 1);
+        CheckBox separator = new CheckBox(this);
+        separator.setText("Imprimir linha acima do rodapé");
+        separator.setChecked(label.footerSeparator);
+        form.addView(separator);
+        TextView validation = text("", 14, RED, true);
+        form.addView(validation);
+        Runnable read = () -> {
+            label.footerHeightMm = decimalValue(height);
+            label.footerRepeats = repeats.getSelectedItemPosition() + 1;
+            label.footerSeparator = separator.isChecked();
+            label.validate();
+        };
+        Runnable refresh = () -> {
+            imageStatus.setText(label.footerPngBase64.isEmpty() ? "Escolha um arquivo PNG ou JPEG." : "Logo adicionado ao modelo.");
+            try {
+                read.run();
+                preview.setLabel(label);
+                validation.setText("");
+            } catch (IllegalArgumentException error) {
+                validation.setText(error.getMessage());
+            }
+        };
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Rodapé e logo").setView(dialogScroll(form))
+                .setNegativeButton("Cancelar", null).setPositiveButton("Aplicar", null).create();
+        actionPair(form, "Escolher logo", () -> chooseFooterImage(file -> {
+            if (!dialog.isShowing()) return;
+            Button apply = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            apply.setEnabled(false);
+            imageStatus.setText(R.string.logo_loading);
+            io.execute(() -> {
+                try (InputStream source = getContentResolver().openInputStream(file)) {
+                    if (source == null) throw new IOException("Não foi possível abrir a imagem.");
+                    String image = FooterArtwork.prepare(source);
+                    returnToUi(() -> {
+                        if (!dialog.isShowing()) return;
+                        label.footerPngBase64 = image;
+                        apply.setEnabled(true);
+                        refresh.run();
+                    });
+                } catch (IOException | IllegalArgumentException | SecurityException error) {
+                    returnToUi(() -> {
+                        if (!dialog.isShowing()) return;
+                        apply.setEnabled(true);
+                        refresh.run();
+                        message("Não foi possível usar o logo", "Escolha um arquivo PNG ou JPEG disponível no aparelho, de até 8 MB.");
+                    });
+                }
+            });
+        }), "Remover logo", () -> {
+            label.footerPngBase64 = "";
+            refresh.run();
+        });
+        observe(height, ignored -> refresh.run());
+        repeats.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { refresh.run(); }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+        separator.setOnCheckedChangeListener((widget, checked) -> refresh.run());
+        dialog.show();
+        refresh.run();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            try {
+                read.run();
+                library.update(label);
+                dialog.dismiss();
+                useCurrent();
+            } catch (IllegalArgumentException error) {
+                validation.setText(error.getMessage());
+            }
+        });
+    }
+
+    private void chooseFooterImage(Consumer<Uri> result) {
+        Intent request = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/png", "image/jpeg"});
+        try {
+            footerImageResult = result;
+            startActivityForResult(request, FOOTER_IMAGE);
+        } catch (android.content.ActivityNotFoundException error) {
+            footerImageResult = null;
+            message("Arquivos indisponíveis", "Nenhum gerenciador de arquivos foi encontrado.");
+        }
     }
 
     private void showPrinterSettings() {
@@ -712,6 +821,18 @@ public final class MainActivity extends Activity {
                 integer | InputType.TYPE_NUMBER_FLAG_DECIMAL, null);
         direct.addView(text("Use a linguagem e a resolução da sua impressora. Em ZPL o espaçamento segue a calibração do equipamento.", 13, MUTED, false));
         form.addView(direct);
+        action(form, "Perfil Elgin L42 Pro Full", false, () -> {
+            mode.setSelection(1);
+            dpi.setSelection(0);
+            port.setText("9100");
+        });
+        action(network, "Buscar na rede", false, () -> {
+            hideKeyboard();
+            showPrinterDiscovery(printer -> {
+                host.setText(printer.host());
+                port.setText(String.valueOf(printer.port()));
+            });
+        });
         mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int pos, long id) {
                 system.setVisibility(pos == 0 ? View.VISIBLE : View.GONE);
@@ -743,6 +864,40 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void showPrinterDiscovery(Consumer<PrinterDiscovery.Printer> select) {
+        LinearLayout form = dialogForm();
+        TextView status = text("Buscando impressoras na mesma rede…", 14, MUTED, false);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        form.addView(status);
+        LinearLayout results = column();
+        form.addView(results);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Buscar na rede").setView(dialogScroll(form))
+                .setNegativeButton("Fechar", null).create();
+        PrinterDiscovery discovery = new PrinterDiscovery(this, new PrinterDiscovery.Listener() {
+            @Override public void onPrinterFound(PrinterDiscovery.Printer printer) {
+                if (!dialog.isShowing()) return;
+                status.setText(R.string.printer_discovery_found);
+                action(results, printer.name() + "\n" + printer.host() + ":" + printer.port(), false, () -> {
+                    select.accept(printer);
+                    dialog.dismiss();
+                });
+            }
+
+            @Override public void onFinished(String error) {
+                if (!dialog.isShowing()) return;
+                if (error != null) status.setText(error);
+                else if (results.getChildCount() == 0) status.setText(R.string.printer_discovery_empty);
+            }
+        });
+        activeDiscovery = discovery;
+        dialog.setOnDismissListener(box -> {
+            discovery.close();
+            if (activeDiscovery == discovery) activeDiscovery = null;
+        });
+        dialog.show();
+        discovery.start();
+    }
+
     private record PrintParameters(ThermalPrinter.Protocol protocol, int dpi, double gapMm) { }
 
     private PrintParameters printParameters(int method, int dpiIndex, String gap) {
@@ -772,8 +927,9 @@ public final class MainActivity extends Activity {
 
     private void showPrint() {
         if (sending || usbPermissionReceiver != null) return;
-        if (draft.product.trim().isEmpty() && draft.price.trim().isEmpty() && draft.subtitle.trim().isEmpty()) {
-            message("Etiqueta vazia", "Preencha ao menos um campo de conteúdo antes de imprimir.");
+        if (draft.product.trim().isEmpty() && draft.price.trim().isEmpty() && draft.subtitle.trim().isEmpty()
+                && draft.footerPngBase64.isEmpty()) {
+            message("Etiqueta vazia", "Preencha um campo de conteúdo ou adicione um logo antes de imprimir.");
             return;
         }
         if (!saveDraft()) return;
@@ -937,6 +1093,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == FOOTER_IMAGE) {
+            Consumer<Uri> target = footerImageResult;
+            footerImageResult = null;
+            if (target != null && result == RESULT_OK && data != null && data.getData() != null) target.accept(data.getData());
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) {
             if (request == EXPORT) exportJson = null;
             return;
@@ -956,7 +1118,7 @@ public final class MainActivity extends Activity {
             ByteArrayOutputStream contents = new ByteArrayOutputStream();
             byte[] bytes = new byte[4096];
             for (int read = source.read(bytes); read != -1; read = source.read(bytes)) {
-                if (contents.size() + read > 65536) throw new IOException("O modelo JSON deve ter até 64 KB.");
+                if (contents.size() + read > MAX_MODEL_BYTES) throw new IOException("O modelo JSON deve ter até 160 KB.");
                 contents.write(bytes, 0, read);
             }
             String json = new String(contents.toByteArray(), StandardCharsets.UTF_8);
@@ -972,7 +1134,7 @@ public final class MainActivity extends Activity {
         } catch (IllegalArgumentException error) {
             returnToUi(() -> message("Revise o arquivo", error.getMessage()));
         } catch (IOException | SecurityException error) {
-            returnToUi(() -> message("Falha na importação", "Confira se o arquivo está disponível e se o JSON tem até 64 KB."));
+            returnToUi(() -> message("Falha na importação", "Confira se o arquivo está disponível e se o JSON tem até 160 KB."));
         }
     }
 

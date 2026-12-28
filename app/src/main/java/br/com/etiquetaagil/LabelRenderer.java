@@ -1,10 +1,13 @@
 package br.com.etiquetaagil;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextDirectionHeuristics;
@@ -15,6 +18,9 @@ public final class LabelRenderer {
     private static final float UNITS_PER_MM = 10f;
     private static final Typeface HEADING = Typeface.create("sans-serif-condensed", Typeface.BOLD);
     private static final Typeface BODY = Typeface.create("sans-serif", Typeface.NORMAL);
+    private static final Typeface RETAIL_PRODUCT = Typeface.create("sans-serif", Typeface.BOLD);
+    private static final Typeface RETAIL_PRICE = Build.VERSION.SDK_INT >= 28
+            ? Typeface.create(BODY, 900, false) : Typeface.create("sans-serif-black", Typeface.NORMAL);
 
     private LabelRenderer() {}
 
@@ -30,6 +36,12 @@ public final class LabelRenderer {
             canvas.scale(destination.width() / width, destination.height() / height);
             canvas.clipRect(0, 0, width, height);
             canvas.drawColor(Color.WHITE);
+            if (label.cornerRadiusMm > 0) {
+                float radius = units(label.cornerRadiusMm);
+                Path stock = new Path();
+                stock.addRoundRect(0, 0, width, height, radius, radius, Path.Direction.CW);
+                canvas.clipPath(stock);
+            }
 
             RectF content = new RectF(units(label.marginLeftMm), units(label.marginTopMm),
                     width - units(label.marginRightMm), height - units(label.marginBottomMm));
@@ -42,9 +54,41 @@ public final class LabelRenderer {
                 float inset = Math.min(units(1.1), Math.min(content.width(), content.height()) / 8);
                 content.inset(inset, inset);
             }
+            if (!label.footerPngBase64.isEmpty()) {
+                float footerTop = Math.max(content.top, content.bottom - units(label.footerHeightMm));
+                drawFooter(canvas, label, new RectF(content.left, footerTop, content.right, content.bottom));
+                content.bottom = footerTop;
+            }
             drawFields(canvas, label, content);
         } finally {
             canvas.restoreToCount(saved);
+        }
+    }
+
+    private static void drawFooter(Canvas canvas, Label label, RectF area) {
+        Bitmap image = FooterArtwork.bitmap(label.footerPngBase64);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        float top = area.top;
+        if (label.footerSeparator) {
+            float thickness = Math.min(units(0.25), area.height() / 6);
+            paint.setColor(Color.BLACK);
+            canvas.drawRect(area.left, top, area.right, top + thickness, paint);
+            top += thickness;
+        }
+        float verticalPadding = Math.min(units(0.25), (area.bottom - top) / 8);
+        top += verticalPadding;
+        float availableHeight = area.bottom - verticalPadding - top;
+        float slot = area.width() / label.footerRepeats;
+        float horizontalPadding = Math.min(units(0.3), slot / 8);
+        float scale = Math.min((slot - 2 * horizontalPadding) / image.getWidth(), availableHeight / image.getHeight());
+        float halfWidth = image.getWidth() * scale / 2;
+        float halfHeight = image.getHeight() * scale / 2;
+        float centerY = top + availableHeight / 2;
+        RectF destination = new RectF();
+        for (int index = 0; index < label.footerRepeats; index++) {
+            float centerX = area.left + (index + 0.5f) * slot;
+            destination.set(centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight);
+            canvas.drawBitmap(image, null, destination, paint);
         }
     }
 
@@ -104,12 +148,15 @@ public final class LabelRenderer {
 
     private static Fields layout(Label label, String price, int width, Layout.Alignment alignment,
                                  float scale) {
+        boolean retail = "retail".equals(label.typeStyle);
         StaticLayout[] lines = {
-                layoutLine(label.product, units(label.productSizeMm) * scale, HEADING, width, alignment),
-                layoutLine(price, units(label.priceSizeMm) * scale, HEADING, width, alignment),
-                layoutLine(label.subtitle, units(label.subtitleSizeMm) * scale, BODY, width, alignment)
+                layoutLine(label.product, units(label.productSizeMm) * scale,
+                        retail ? RETAIL_PRODUCT : HEADING, 1f, width, alignment),
+                layoutLine(price, units(label.priceSizeMm) * scale,
+                        retail ? RETAIL_PRICE : HEADING, retail ? 1.45f : 1f, width, alignment),
+                layoutLine(label.subtitle, units(label.subtitleSizeMm) * scale, BODY, 1f, width, alignment)
         };
-        float gap = units(1.25) * scale;
+        float gap = units(label.contentGapMm) * scale;
         int count = 0;
         float height = 0;
         for (StaticLayout line : lines) {
@@ -121,7 +168,7 @@ public final class LabelRenderer {
         return new Fields(lines, gap, height + Math.max(0, count - 1) * gap);
     }
 
-    private static StaticLayout layoutLine(String text, float size, Typeface typeface, int width,
+    private static StaticLayout layoutLine(String text, float size, Typeface typeface, float widthScale, int width,
                                            Layout.Alignment alignment) {
         if (text.trim().isEmpty()) {
             return null;
@@ -130,6 +177,7 @@ public final class LabelRenderer {
         paint.setColor(Color.BLACK);
         paint.setTypeface(typeface);
         paint.setTextSize(size);
+        paint.setTextScaleX(widthScale);
         return StaticLayout.Builder.obtain(text, 0, text.length(), paint, width)
                 .setAlignment(alignment)
                 .setTextDirection(TextDirectionHeuristics.LTR)

@@ -4,12 +4,14 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
 
 final class LabelPreview extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF paper = new RectF();
+    private final Path outline = new Path();
     private final DashPathEffect guide;
     private Label label;
 
@@ -48,8 +50,15 @@ final class LabelPreview extends View {
                 (getWidth() + width) / 2, (getHeight() + height) / 2);
         paint.setColor(0xFFFFFFFF);
         paint.setShadowLayer(7 * density, 0, 4 * density, 0x300F1B14);
-        canvas.drawRect(paper, paint);
+        float radius = (float) label.cornerRadiusMm * size;
+        canvas.drawRoundRect(paper, radius, radius, paint);
         paint.clearShadowLayer();
+        int saved = canvas.save();
+        if (radius > 0) {
+            outline.rewind();
+            outline.addRoundRect(paper, radius, radius, Path.Direction.CW);
+            canvas.clipPath(outline);
+        }
         LabelRenderer.draw(canvas, label, paper);
 
         paint.setColor(0x609D370F);
@@ -62,5 +71,6 @@ final class LabelPreview extends View {
                 paper.bottom - (float) label.marginBottomMm * size, paint);
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
+        canvas.restoreToCount(saved);
     }
 }
