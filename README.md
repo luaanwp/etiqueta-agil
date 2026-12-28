@@ -4,7 +4,7 @@ Edite uma etiqueta de preço no Android, confira a prévia e envie para a impres
 
 [Baixar o APK](https://github.com/luaanwp/etiqueta-agil/releases/latest) · [Modelo de exemplo](examples/preco-balcao.etiqueta.json) · [Licença MIT](LICENSE)
 
-<img src="docs/etiqueta-editor.png" alt="Editor com prévia, medidas e campos de texto" width="290"> <img src="docs/etiqueta-assistente.png" alt="Assistente revisando a troca de Cimento por Areia" width="290">
+<img src="docs/etiqueta-editor.png" alt="Editor com prévia, medidas e campos de texto" width="290">
 
 ## Primeiro uso
 
@@ -12,13 +12,9 @@ Edite uma etiqueta de preço no Android, confira a prévia e envie para a impres
 2. Na aba **Etiqueta**, abra o modelo inicial **Preço de balcão**. Entre em **Tamanho e margens** e ajuste as medidas em milímetros à sua bobina. A prévia mostra a composição com produto, preço e texto extra.
 3. Altere os campos na tela ou use o **Assistente**. Abra **Impressora** para configurar a conexão. Depois toque em **Imprimir** e revise a quantidade.
 
-### Trocar Cimento por Areia
+### Editar com o assistente
 
-Na aba **Assistente**, digite o comando abaixo ou fale usando o reconhecimento de voz disponível no Android.
-
-> Agora só altere a etiqueta de Cimento R$57 para Areia R$ 180.
-
-Ao digitar, toque em **Revisar comando**. Ao falar, a transcrição segue direto para a revisão. Confira **Areia** e **R$ 180,00** e toque em **Aplicar à etiqueta**. Nas próximas trocas, basta abrir o mesmo modelo.
+Na aba **Assistente**, diga ou digite as alterações que quer fazer na etiqueta aberta. Se digitou, toque em **Revisar comando**. Confira a proposta e toque em **Aplicar à etiqueta**.
 
 Os comandos comuns funcionam com interpretação local, sem chave de API. Para interpretar pedidos mais livres, o app também pode usar o [assistente opcional via OpenAI](assistant-proxy/README.md). Por esse caminho, o comando e os campos atuais de texto seguem para o serviço que você configurar. O processamento do áudio depende do serviço de reconhecimento do aparelho. Se ele estiver indisponível, digite o comando no próprio app.
 
