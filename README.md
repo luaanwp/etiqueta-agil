@@ -26,13 +26,13 @@ Os comandos comuns funcionam com interpretação local, sem chave de API. Para i
 | **USB OTG** | Celular em modo host com uma térmica que exponha a classe USB de impressora e aceite ZPL ou TSPL | Use um cabo ou adaptador OTG. Escolha a linguagem e a resolução no app e autorize o acesso ao dispositivo quando o Android solicitar. |
 | **Impressão do Android** | Impressora que aparece em um serviço de impressão compatível instalado no celular, ou para salvar em PDF | Selecione a impressora e o papel conforme a bobina. O tamanho personalizado depende das opções de mídia oferecidas pelo serviço. |
 
-### Elgin L42 Pro Full pela rede do roteador
+### Configurar uma impressora na rede
 
-1. Ligue a impressora por cabo ao roteador e conecte o celular ao Wi‑Fi da mesma rede.
-2. No app, abra **Impressora → Perfil Elgin L42 Pro Full**. O perfil preenche ZPL, porta `9100` e `203 dpi`. Confira a resolução da sua unidade.
-3. Toque em **Buscar na rede**. A lista mostra equipamentos que anunciam impressão direta TCP por DNS‑SD. Se a Elgin não aparecer, informe o IP dela uma vez e toque em **Salvar**. Você pode consultar o IP no roteador ou usar **Ajustes → Receber → Ethernet** no L42 Pro Full Utility, com a impressora conectada ao computador por USB.
+1. Conecte a impressora e o celular à mesma rede local. A conexão da impressora pode ser por cabo ou por Wi‑Fi, conforme o equipamento.
+2. No app, abra **Impressora** e selecione a impressão direta por rede com a linguagem da sua impressora (**ZPL** ou **TSPL**). Ajuste a resolução em dpi conforme o manual do equipamento.
+3. Toque em **Buscar na rede** e escolha a impressora. Se ela não aparecer na lista, informe o endereço IP e a porta de impressão TCP (geralmente `9100`). Toque em **Salvar**.
 
-O app usa a conexão de rede já configurada no aparelho. WPS e pareamento por proximidade dependem do equipamento e das opções do Android. [Elgin L42 Pro Full](https://www.elgin.com.br/impressora-termica-eti-l42-pro-full-102-mms-compativel-com-epl-zpl-ppla-pplb/p) · [Exemplos Android da Elgin](https://elgindevelopercommunity.github.io/group__ma1.html) · [Manual da L42 Pro Full](https://www.bztech.com.br/arquivos/manual-elgin-l42-pro-full.pdf#page=26) · [Descoberta de rede no Android](https://developer.android.com/develop/connectivity/wifi/use-nsd)
+A busca lista equipamentos que anunciam impressão TCP direta por DNS‑SD. A compatibilidade com a impressão direta depende da linguagem e da conexão que o equipamento oferece. [Descoberta de rede no Android](https://developer.android.com/develop/connectivity/wifi/use-nsd)
 
 Via Bluetooth ou via USB proprietário, use o serviço de impressão Android do fabricante, quando disponível. Na impressão direta, a confirmação do app indica o envio dos dados. Para conferir a posição física, faça uma tiragem de uma etiqueta e compare as margens com a prévia. [USB host no Android](https://developer.android.com/develop/connectivity/usb/host) · [Sistema de impressão Android](https://developer.android.com/training/printing/custom-docs)
 
@@ -67,4 +67,4 @@ A impressão térmica renderiza a etiqueta em monocromia. As rotinas de rede env
 
 ## Sobre o projeto
 
-Etiqueta Ágil é um projeto de código aberto com um fluxo de edição e impressão semelhante ao do BarTender UltraLite. A interface e o código foram desenvolvidos de forma independente, sem vínculo com a Seagull Software ou com a Elgin. As marcas mencionadas pertencem aos respectivos titulares. [BarTender UltraLite](https://www.bartendersoftware.com/product/on-premises/ultralite)
+Etiqueta Ágil é um projeto de código aberto com um fluxo de edição e impressão semelhante ao do BarTender UltraLite. A interface e o código são independentes da Seagull Software e dos fabricantes de impressoras. As marcas mencionadas pertencem aos respectivos titulares. [BarTender UltraLite](https://www.bartendersoftware.com/product/on-premises/ultralite)
