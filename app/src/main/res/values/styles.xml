@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Etiqueta Ágil</string>
+    <string name="update_installed_version">Versão instalada %1$s</string>
+    <string name="update_check">Verificar atualização</string>
+    <string name="update_checking">Verificando versão…</string>
+    <string name="update_downloading">Baixando atualização…</string>
+    <string name="update_install_version">Instalar versão %1$s</string>
+    <string name="update_available_version">Atualização disponível · %1$s</string>
     <string name="logo_loading">Carregando logo…</string>
     <string name="printer_discovery_found">Escolha a impressora e confira a linguagem selecionada.</string>
     <string name="printer_discovery_empty">Nenhuma impressora anunciou impressão direta nesta rede. Volte e informe o IP.</string>

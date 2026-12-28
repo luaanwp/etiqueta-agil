@@ -74,6 +74,7 @@ public final class MainActivity extends Activity {
     private static final Locale PT = Locale.forLanguageTag("pt-BR");
     private final ExecutorService io = Executors.newFixedThreadPool(2);
     private LabelLibrary library;
+    private UpdateController updates;
     private SharedPreferences printerPreferences;
     private Label draft;
     private boolean dirty;
@@ -97,6 +98,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         library = new LabelLibrary(this);
+        updates = new UpdateController(this, io, state);
         printerPreferences = getSharedPreferences("printer", MODE_PRIVATE);
         draft = library.current();
         if (state != null) {
@@ -116,6 +118,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        updates.save(out);
         out.putInt("tab", tab);
         out.putString("command", command);
         out.putString("exportJson", exportJson);
@@ -131,6 +134,16 @@ public final class MainActivity extends Activity {
         if (activeDiscovery != null) activeDiscovery.close();
         io.shutdown();
         super.onDestroy();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        updates.onResume();
+    }
+
+    @Override protected void onPause() {
+        updates.onPause();
+        super.onPause();
     }
 
     private void show(int destination) {
@@ -193,6 +206,14 @@ public final class MainActivity extends Activity {
             navigation.addView(item, slot);
         }
         root.addView(navigation);
+        Button updateBanner = button("", false, updates::showOffer);
+        updateBanner.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        updateBanner.setBackground(touch(ORANGE, 10, 0, 0x22000000));
+        LinearLayout.LayoutParams updateSlot = new LinearLayout.LayoutParams(-1, dp(44));
+        updateSlot.setMargins(dp(18), 0, dp(18), dp(10));
+        root.addView(updateBanner, updateSlot);
+        updates.bindBanner(updateBanner);
+        updates.bindCheckButton(null);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -336,6 +357,14 @@ public final class MainActivity extends Activity {
                         }).show());
             } else action(slot, "Abrir", false, open);
         }
+        LinearLayout appInfo = card(page);
+        appInfo.addView(text("Aplicativo", 18, INK, true));
+        appInfo.addView(text(getString(R.string.update_installed_version, updates.installedVersion()), 14, MUTED, false));
+        Button checkUpdate = button(getString(R.string.update_check), false, updates::checkManually);
+        LinearLayout.LayoutParams updateSlot = new LinearLayout.LayoutParams(-1, dp(46));
+        updateSlot.topMargin = dp(10);
+        appInfo.addView(checkUpdate, updateSlot);
+        updates.bindCheckButton(checkUpdate);
     }
 
     private void beforeSwitch(Runnable next) {
@@ -1093,6 +1122,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == UpdateController.INSTALL_PERMISSION_REQUEST) {
+            updates.permissionResult();
+            return;
+        }
         if (request == FOOTER_IMAGE) {
             Consumer<Uri> target = footerImageResult;
             footerImageResult = null;

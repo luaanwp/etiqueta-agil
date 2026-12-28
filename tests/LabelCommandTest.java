@@ -27,6 +27,22 @@ public final class LabelCommandTest {
                 "Edição de campo único");
         LabelCommand.Proposal pair = LabelCommand.propose("produto Areia e preço 180 reais", current);
         expect("Areia".equals(pair.label.product) && "R$ 180,00".equals(pair.label.price), "Edição de dois campos");
+        LabelCommand.Proposal implicitPrice = LabelCommand.propose("Troque o produto para BUCHA 1/4 preço 69", current);
+        expect(implicitPrice.productChanged && implicitPrice.priceChanged && !implicitPrice.subtitleChanged,
+                "Produto e preço sem conector devem ser duas mudanças");
+        expect("BUCHA 1/4".equals(implicitPrice.label.product) && "R$ 69,00".equals(implicitPrice.label.price),
+                "Fração do produto preservada e preço separado");
+        expect(current.subtitle.equals(implicitPrice.label.subtitle) && implicitPrice.label.widthMm == 91,
+                "Alteração combinada preserva o modelo");
+        expect(!LabelCommand.propose("produto BUCHA 1/4", current).priceChanged, "Fração sem marcador não é preço");
+        expect("Placa preço 69".equals(LabelCommand.propose("produto \"Placa preço 69\"", current).label.product),
+                "Nome entre aspas é literal");
+        LabelCommand.Proposal quotedProduct = LabelCommand.propose(
+                "produto \"Placa preço 69\" valor: sessenta e nove reais e cinquenta centavos", current);
+        expect("Placa preço 69".equals(quotedProduct.label.product) && "R$ 69,50".equals(quotedProduct.label.price),
+                "Nome literal seguido de preço falado");
+        expect("R$ 69,00".equals(LabelCommand.propose("de Cimento preço 57 para BUCHA 1/4 preço 69", current).label.price),
+                "Substituição com preço marcado");
         LabelCommand.Proposal extra = LabelCommand.propose("texto extra: Saco de 20 kg", current);
         expect(!extra.productChanged && !extra.priceChanged && extra.subtitleChanged, "Edição de texto extra");
 
@@ -35,6 +51,8 @@ public final class LabelCommandTest {
         reject("de Cimento para Areia R$ 180,555", current);
         reject("de Cimento para Areia -180 reais", current);
         reject("produto Areia e produto Brita", current);
+        reject("produto BUCHA 1/4 preço 69, preço 70", current);
+        reject("produto BUCHA 1/4 preço -69", current);
         reject("produto " + "a".repeat(101), current);
         reject("preço R$ 57", current);
         reject("imprima cinco etiquetas", current);

@@ -12,6 +12,10 @@ Edite uma etiqueta de preço no Android, confira a prévia e envie para a impres
 2. Na aba **Etiqueta**, abra o modelo inicial **Preço de balcão**. Entre em **Tamanho e margens** e ajuste as medidas em milímetros à sua bobina. A prévia mostra a composição com produto, preço e texto extra.
 3. Altere os campos na tela ou use o **Assistente**. Abra **Impressora** para configurar a conexão. Depois toque em **Imprimir** e revise a quantidade.
 
+### Atualizar o aplicativo
+
+Quando houver uma nova versão publicada, o app pode mostrar **Atualização disponível**. Você também pode abrir **Modelos → Verificar atualização**. Toque em **Baixar e instalar** e confirme no instalador do Android. Na primeira atualização pelo app, o Android pode pedir que você autorize o Etiqueta Ágil como fonte da instalação.
+
 ### Editar com o assistente
 
 Na aba **Assistente**, diga ou digite as alterações que quer fazer na etiqueta aberta. Se digitou, toque em **Revisar comando**. Confira a proposta e toque em **Aplicar à etiqueta**.

@@ -14,7 +14,8 @@ public final class LabelCommand {
     private static final String EDIT_VERB = "(?:mude|mudar|altere|alterar|troque|trocar|edite|editar"
             + "|atualize|atualizar|substitua|substituir|coloque|colocar|deixe|deixar)";
     private static final String DESTINATION = "(?:para|pra|pro)";
-    private static final String FIELD = "(?:nome(?:\\s+d[eo]\\s+produto)?|produto|pre[cç]o|valor"
+    private static final String PRICE_FIELD = "(?:pre[cç]o|valor)";
+    private static final String FIELD = "(?:nome(?:\\s+d[eo]\\s+produto)?|produto|" + PRICE_FIELD
             + "|subt[ií]tulo|descri[cç][aã]o|texto extra)";
 
     private static final Pattern LEADING_FILLER = pattern("^(?:(?:agora|s[oó]|apenas|por favor)[,\\s]+)+");
@@ -44,14 +45,18 @@ public final class LabelCommand {
     private static final String QUANTITY = "(?:" + DIGITS + "|" + SPOKEN_NUMBER + ")";
     private static final String REAL = "(?:real|reais)";
     private static final String CENTS_SUFFIX = "(?: e (" + QUANTITY + ") centavos?)?";
+    private static final String MONEY_VALUE = "(?:R\\$\\s*)?(" + QUANTITY + ")(?: " + REAL + CENTS_SUFFIX + ")?";
+    private static final String CENTS_VALUE = "(" + QUANTITY + ") centavos?";
 
     private static final Pattern CURRENCY_PREFIX = pattern("^(.*?)\\s*(R\\$.*)$");
     private static final Pattern CURRENCY_SUFFIX = pattern("^(?:(.+?)\\s+)?(" + QUANTITY + " "
             + REAL + CENTS_SUFFIX + ")\\.?$");
     private static final Pattern PRICE_MENTION = pattern("\\b" + QUANTITY + " " + REAL + "\\b");
-    private static final Pattern MONEY = pattern("^(?:R\\$\\s*)?(" + QUANTITY + ")(?: " + REAL
-            + CENTS_SUFFIX + ")?\\.?$");
-    private static final Pattern CENTS_ONLY = pattern("^(" + QUANTITY + ") centavos?\\.?$");
+    private static final Pattern MONEY = pattern("^" + MONEY_VALUE + "\\.?$");
+    private static final Pattern CENTS_ONLY = pattern("^" + CENTS_VALUE + "\\.?$");
+    private static final Pattern MARKED_PRICE = pattern("^(.+?)(?:,\\s*|\\s+(?:(?:e|com)\\s+)?)(?:o\\s+)?"
+            + PRICE_FIELD + "(?:\\s*[:=]\\s*|\\s+)(?:(?:de|" + DESTINATION + ")\\s+)?"
+            + "([-−]?(?:" + MONEY_VALUE + "|" + CENTS_VALUE + "))\\.?$");
     private static final Pattern BR_NUMBER = pattern("^(?:[0-9]+|[0-9]{1,3}(?:\\.[0-9]{3})+)(?:,[0-9]{1,2})?$");
     private static final Pattern DOT_DECIMAL = pattern("^[0-9]+\\.[0-9]{1,2}$");
 
@@ -117,17 +122,31 @@ public final class LabelCommand {
                 throw new IllegalArgumentException("Diga qual campo alterar. Exemplo: “produto Areia e preço 180”.");
             }
             Field field = fieldFor(assignment.group(1));
-            if (!seen.add(field)) {
-                throw new IllegalArgumentException("Informe um único valor novo para cada campo.");
-            }
+            markField(seen, field);
             String value = assignment.group(2);
             Matcher fromValue = FROM_VALUE.matcher(value);
             if (fromValue.matches()) {
                 verifyCurrent(field, fromValue.group(1), original);
                 value = fromValue.group(2);
             }
+            if (field == Field.PRODUCT) {
+                ProductAndPrice update = splitMarkedPrice(value);
+                if (update.price != null) {
+                    markField(seen, Field.PRICE);
+                    setField(Field.PRICE, update.price, edited);
+                    value = update.product;
+                }
+            }
             setField(field, value, edited);
         }
+    }
+
+    private static void markField(EnumSet<Field> seen, Field field) {
+        if (!seen.add(field)) throw duplicateField();
+    }
+
+    private static IllegalArgumentException duplicateField() {
+        return new IllegalArgumentException("Informe um único valor novo para cada campo.");
     }
 
     private static Field fieldFor(String spokenName) {
@@ -167,6 +186,8 @@ public final class LabelCommand {
     }
 
     private static ProductAndPrice splitProductAndPrice(String value) {
+        ProductAndPrice marked = splitMarkedPrice(value);
+        if (marked.price != null) return new ProductAndPrice(unquote(marked.product), marked.price);
         String text = unquote(value);
         Matcher prefixed = CURRENCY_PREFIX.matcher(text);
         if (prefixed.matches()) {
@@ -178,6 +199,14 @@ public final class LabelCommand {
         }
         if (PRICE_MENTION.matcher(text).find()) throw invalidPrice();
         return new ProductAndPrice(text, null);
+    }
+
+    private static ProductAndPrice splitMarkedPrice(String value) {
+        Matcher matcher = MARKED_PRICE.matcher(value.trim());
+        if (!matcher.matches()) return new ProductAndPrice(value, null);
+        String product = matcher.group(1).trim();
+        if (MARKED_PRICE.matcher(product).matches()) throw duplicateField();
+        return new ProductAndPrice(product, matcher.group(2));
     }
 
     private static BigDecimal moneyOrNull(String value) {
